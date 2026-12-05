@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}首页 · RuaSecBox 个人安全实战工具箱{% endblock %}
+
+{% block content %}
+<section class="hero-card">
+  <div class="hero-eyebrow">模块化 Web 安全实战工作台</div>
+  <h1>RuaSecBox 个人安全百宝箱</h1>
+  <p class="hero-desc">
+    把日常授权挖洞与应急排查中遇到的痛点小脚本统一收拢到一个轻量工具台里。当前已上线首个核心模块，后续按实际需求持续插拔扩展。
+  </p>
+  <div class="hero-tags">
+    <span class="tag-chip">本地 `127.0.0.1` 运行</span>
+    <span class="tag-chip">内存流式解析不落盘</span>
+    <span class="tag-chip">全链路强制脱敏输出</span>
+  </div>
+</section>
+
+<section class="section-block">
+  <div class="section-head">
+    <h2>已启用工具</h2>
+    <span class="muted-text">点击下方卡片直接进入对应工作面板</span>
+  </div>
+
+  <div class="tool-grid">
+    {% for tool in tools %}
+    <article class="tool-card">
+      <div class="tool-card-top">
+        <span class="category-badge">{{ tool.category }}</span>
+        <span class="status-badge">{{ tool.badge }}</span>
+      </div>
+      <h3>{{ tool.name }}</h3>
+      <p>{{ tool.summary }}</p>
+      <div class="tool-card-actions">
+        <a class="btn btn-primary" href="{{ url_for(tool.endpoint) }}">进入工具</a>
+      </div>
+    </article>
+    {% endfor %}
+
+    <article class="tool-card tool-card-placeholder">
+      <div class="tool-card-top">
+        <span class="category-badge">插件扩展位</span>
+      </div>
+      <h3>按痛点持续扩充</h3>
+      <p>
+        在 <code>ruasecbox/modules/</code> 新增模块并注册元信息后，侧边栏和首页会自动出现新卡片，与现有底座共享 HTTP 白名单、限速和报告导出能力。
+      </p>
+    </article>
+  </div>
+</section>
+{% endblock %}

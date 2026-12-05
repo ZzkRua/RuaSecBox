@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}RuaSecBox · 个人安全实战工具箱{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('home') }}">
+        <span class="brand-badge">R</span>
+        <span class="brand-text">
+          <strong>RuaSecBox</strong>
+          <small>v{{ app_version }} · 安全百宝箱</small>
+        </span>
+      </a>
+
+      <nav class="nav-list" aria-label="工具箱导航">
+        <a
+          class="nav-item {% if active_tool == 'home' %}active{% endif %}"
+          href="{{ url_for('home') }}"
+        >
+          工具箱首页
+        </a>
+
+        <div class="nav-section-title">已挂载工具</div>
+        {% for tool in tools %}
+        <a
+          class="nav-item {% if active_tool == tool.slug %}active{% endif %}"
+          href="{{ url_for(tool.endpoint) }}"
+        >
+          <span>{{ tool.name }}</span>
+          <span class="nav-pill">{{ tool.badge }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+
+      <div class="sidebar-footer">
+        <p>本地回环运行 · 仅限授权测试</p>
+        <p>敏感结果强制打码，绝不留存明文</p>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,370 @@
+{% extends "base.html" %}
+
+{% block title %}敏感信息泄露审计 · RuaSecBox{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <div class="hero-eyebrow">模块一 · 敏感信息泄露审计</div>
+    <h1>主域名自动发现与本地文档审计</h1>
+    <p class="muted-text">
+      直接输入授权主域名即可优先挖掘公示/名单/资助栏目及无后缀附件（如 <code>/__local/</code>、<code>download.jsp</code>）；所有结果强制脱敏，并标注「原文未脱敏」与「原文已脱敏」。
+    </p>
+  </div>
+</header>
+
+<section class="panel">
+  <div class="tab-bar" role="tablist" aria-label="扫描模式切换">
+    <button type="button" class="tab-btn active" data-tab="tab-url" role="tab" aria-selected="true">
+      授权域名自动发现与扫描
+    </button>
+    <button type="button" class="tab-btn" data-tab="tab-local" role="tab" aria-selected="false">
+      本地文件 / 目录扫描
+    </button>
+  </div>
+
+  <div class="type-selector-bar">
+    <span class="type-selector-title">检测类型：</span>
+    <label class="checkbox-label">
+      <input class="detect-type-checkbox" type="checkbox" value="id_card" checked>
+      <span>身份证号</span>
+    </label>
+    <label class="checkbox-label">
+      <input class="detect-type-checkbox" type="checkbox" value="bank_card" checked>
+      <span>银行卡号</span>
+    </label>
+    <label class="checkbox-label">
+      <input class="detect-type-checkbox" type="checkbox" value="phone">
+      <span>手机号</span>
+      <span
+        class="help-tip"
+        tabindex="0"
+        data-tip="干啥的：控制是否把手机号也扫出来。&#10;怎么调：高校官网到处都有公开招生/举报电话，默认关闭可避免刷屏；需要排查学生或教职工花名册名单时再勾选即可。"
+      >?</span>
+    </label>
+  </div>
+
+  <div id="tab-url" class="tab-pane active">
+    <form id="url-scan-form" class="stack-form">
+      <div class="field-group">
+        <label class="label-with-tip" for="url-input">
+          <span>授权主域名或起始网址（每行一条）</span>
+          <span
+            class="help-tip"
+            tabindex="0"
+            data-tip="干啥的：指定要自动探索和审计的目标入口。&#10;怎么调：直接填高校主域名（如 example.edu.cn），或直接贴具体栏目/文章网址；工具会自动补全协议并优先找公示、名单、资助类栏目。"
+          >?</span>
+        </label>
+        <textarea
+          id="url-input"
+          rows="3"
+          placeholder="直接填主域名即可，例如：&#10;example.edu.cn&#10;也支持同时填多个子站或栏目地址（每行一条）"
+        ></textarea>
+      </div>
+
+      <div class="form-grid">
+        <div class="field-group">
+          <label class="label-with-tip" for="url-depth">
+            <span>最大深度</span>
+            <span
+              class="help-tip"
+              tabindex="0"
+              data-tip="干啥的：从起点页往下跳转网页层级的上限（附件和同栏目「下一页」翻页均不占层数）。&#10;怎么调：批量贴直链填 0，扫单个栏目填 1～2，输主域名扫全校留默认 3～4；不建议轻易拉到 6～8。"
+            >?</span>
+          </label>
+          <input id="url-depth" type="number" step="1" min="0" max="8" value="4">
+        </div>
+
+        <div class="field-group">
+          <label class="label-with-tip" for="url-max-pages">
+            <span>最多抓取页数</span>
+            <span
+              class="help-tip"
+              tabindex="0"
+              data-tip="干啥的：最多抓取的网页数量（上限 5000，填 0 表示不设上限，一直扫完或等你点「暂停/终止」）。&#10;怎么调：快速摸排填 80～200，深度排查可填 1000～5000 或 0。"
+            >?</span>
+          </label>
+          <input id="url-max-pages" type="number" step="10" min="0" max="5000" value="80">
+        </div>
+
+        <div class="field-group">
+          <label class="label-with-tip" for="url-max-pagination">
+            <span>单栏目最多翻页</span>
+            <span
+              class="help-tip"
+              tabindex="0"
+              data-tip="干啥的：控制单个通知/公示栏目最多往回翻几页（默认 15，约覆盖近 1～3 年）。&#10;怎么调：想深挖十年前历史老公告可调到 100～500，或填 0 表示不限。"
+            >?</span>
+          </label>
+          <input id="url-max-pagination" type="number" step="5" min="0" max="500" value="15">
+        </div>
+
+        <div class="field-group">
+          <label class="label-with-tip" for="url-qps">
+            <span>限速（请求/秒）</span>
+            <span
+              class="help-tip"
+              tabindex="0"
+              data-tip="干啥的：按单个子域名独立限制每秒请求数（上限 10），默认采用标准浏览器 UA 并附带 X-Audit-By 审计头。&#10;怎么调：默认 4 足够温和；老旧小站建议 1～3，本地靶场填 0。暂停期间修改后点「继续扫描」立马生效。"
+            >?</span>
+          </label>
+          <input id="url-qps" type="number" step="0.5" min="0" max="10" value="4">
+        </div>
+
+        <div class="field-group">
+          <label class="label-with-tip" for="url-max-size">
+            <span>单附件上限（MB）</span>
+            <span
+              class="help-tip help-tip-right"
+              tabindex="0"
+              data-tip="干啥的：跳过体积过大的文件防止内存卡死，超大文档链接会自动归入「待人工核验」页签。&#10;怎么调：常规名单留默认 10 MB 足够；需要直接解析厚 PDF 再调到 20～30 MB。"
+            >?</span>
+          </label>
+          <input id="url-max-size" type="number" step="0.5" min="0.5" max="50" value="10">
+        </div>
+      </div>
+
+      <div class="form-row-inline">
+        <div class="checkbox-group">
+          <label class="checkbox-label">
+            <input id="url-allow-subdomains" type="checkbox" checked>
+            <span>同时覆盖同主域子站（如学工处、教务处）</span>
+            <span
+              class="help-tip"
+              tabindex="0"
+              data-tip="干啥的：自动覆盖同主域下的学院/部门子站并严守校外外链拦截；仅内网可达的死子站连续 3 次连不上会自动熔断跳过不拖速度。&#10;怎么调：扫全校时保持勾选；只盯某一个子站时取消即可。"
+            >?</span>
+          </label>
+
+          <label class="checkbox-label">
+            <input id="url-use-sitemap" type="checkbox" checked>
+            <span>自动读取 robots.txt / sitemap.xml</span>
+            <span
+              class="help-tip"
+              tabindex="0"
+              data-tip="干啥的：启动时顺带礼貌读取站点的站点地图，把藏在深处但公开收录的栏目/附件链接一起加进优先队列。&#10;怎么调：一般保持开启，发现率更高。"
+            >?</span>
+          </label>
+        </div>
+
+        <div class="action-buttons">
+          <button id="url-start-btn" type="submit" class="btn btn-primary">开始自动发现并扫描</button>
+          <button id="url-pause-btn" type="button" class="btn btn-secondary hidden">暂停扫描</button>
+          <button id="url-stop-btn" type="button" class="btn btn-danger-outline hidden">终止扫描</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="url-progress-box" class="progress-box hidden">
+      <div class="progress-head">
+        <strong id="progress-stage-text">准备开始扫描...</strong>
+        <span id="progress-percent-text">0%</span>
+      </div>
+      <progress id="progress-bar" class="progress-native" max="100" value="0"></progress>
+      <div class="progress-meta">
+        <span id="progress-url-text" class="progress-url muted-text">等待任务启动</span>
+        <span id="progress-live-hits" class="badge badge-safe">实时未脱敏命中: 0 条</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-local" class="tab-pane">
+    <div class="local-split">
+      <form id="local-upload-form" class="stack-form sub-panel">
+        <h3>方式 A：选择或拖入本地文件（内存解析，不落盘）</h3>
+        <div id="dropzone" class="dropzone">
+          <p>点击选择或将文件拖拽到此处</p>
+          <small>支持 .txt / .csv / .html / .xlsx / .docx / 文本型 .pdf</small>
+          <input
+            id="local-file-input"
+            type="file"
+            multiple
+            accept=".txt,.csv,.html,.htm,.xlsx,.docx,.pdf"
+          >
+        </div>
+        <div id="selected-files-list" class="muted-text">尚未选择文件</div>
+        <div class="action-buttons">
+          <button type="submit" class="btn btn-primary">扫描所选文件</button>
+        </div>
+      </form>
+
+      <form id="local-path-form" class="stack-form sub-panel">
+        <h3>方式 B：扫描本机指定文件或文件夹路径</h3>
+        <div class="field-group">
+          <label for="local-path-input">文件或文件夹绝对路径</label>
+          <input
+            id="local-path-input"
+            type="text"
+            placeholder="例如：D:\MyDocs\公示附件"
+          >
+        </div>
+        <div class="field-group">
+          <label class="label-with-tip" for="local-max-size">
+            <span>单文件体积上限（MB）</span>
+            <span
+              class="help-tip help-tip-right"
+              tabindex="0"
+              data-tip="干啥的：跳过超过此大小的本地大文件。&#10;怎么调：常规办公文档保留 10 MB，大型导出表格可调高到 30～50 MB。"
+            >?</span>
+          </label>
+          <input id="local-max-size" type="number" step="0.5" min="0.5" max="50" value="10">
+        </div>
+        <div class="action-buttons">
+          <button type="submit" class="btn btn-primary">扫描本地路径</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="error-banner" class="alert-error hidden" role="alert"></div>
+</section>
+
+<section id="history-bar" class="panel history-bar hidden">
+  <span class="history-bar-label">临时存档（最近 20 次，重启/新扫描不丢失）：</span>
+  <select id="history-job-select" class="history-select" aria-label="历史扫描记录"></select>
+  <button id="history-clear-btn" type="button" class="btn btn-secondary btn-mini">清空历史</button>
+</section>
+
+<section id="results-section" class="panel hidden">
+  <div class="results-header">
+    <div>
+      <h2>审计结果汇总</h2>
+      <p class="muted-text">支持边扫边看；高危未脱敏项置顶展示，批量弱脱敏（≥50 个）自动高亮复核。</p>
+      <p id="scan-scope-text" class="muted-text"></p>
+      <p id="attachment-diag-text" class="muted-text">已解析附件: 0 个（无文字/疑似扫描件 PDF: 0 个 | 待人工核验: 0 条）</p>
+      <p id="unique-quant-text" class="muted-text quant-line"></p>
+    </div>
+    <div class="export-bar">
+      <label class="checkbox-label">
+        <input id="toggle-show-masked" type="checkbox">
+        展开已脱敏明细
+      </label>
+      <a id="export-md-link" class="btn btn-secondary" href="#">导出 Markdown</a>
+      <a id="export-json-link" class="btn btn-secondary" href="#">导出 JSON</a>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">已扫来源数</span>
+      <strong id="kpi-sources" class="kpi-value">0</strong>
+    </div>
+    <div class="kpi-card kpi-danger">
+      <span class="kpi-label">高危来源</span>
+      <strong id="kpi-high" class="kpi-value">0</strong>
+    </div>
+    <div class="kpi-card kpi-warn">
+      <span class="kpi-label">原文未脱敏命中</span>
+      <strong id="kpi-unmasked" class="kpi-value">0</strong>
+    </div>
+    <div class="kpi-card kpi-safe">
+      <span class="kpi-label">原文已脱敏命中</span>
+      <strong id="kpi-masked" class="kpi-value">0</strong>
+    </div>
+  </div>
+
+  <div class="result-subtab-bar" role="tablist" aria-label="结果视图切换">
+    <button
+      type="button"
+      id="result-tab-unmasked"
+      class="result-subtab-btn active"
+      data-result-tab="unmasked"
+      role="tab"
+      aria-selected="true"
+    >
+      未脱敏漏洞 <span id="tab-unmasked-count" class="subtab-count">0</span>
+    </button>
+    <button
+      type="button"
+      id="result-tab-masked"
+      class="result-subtab-btn"
+      data-result-tab="masked"
+      role="tab"
+      aria-selected="false"
+    >
+      已脱敏与弱脱敏 <span id="tab-masked-count" class="subtab-count">0</span>
+    </button>
+    <button
+      type="button"
+      id="result-tab-review"
+      class="result-subtab-btn"
+      data-result-tab="review"
+      role="tab"
+      aria-selected="false"
+    >
+      待人工核验 <span id="manual-review-count-badge" class="subtab-count">0</span>
+    </button>
+    <button
+      type="button"
+      id="result-tab-errors"
+      class="result-subtab-btn"
+      data-result-tab="errors"
+      role="tab"
+      aria-selected="false"
+    >
+      抓取异常 <span id="tab-errors-count" class="subtab-count">0</span>
+    </button>
+  </div>
+
+  <div id="result-pane-unmasked" class="result-pane active">
+    <div class="unmasked-toolbar">
+      <div class="review-filter-group">
+        <button type="button" class="unmasked-filter-btn active" data-unmasked-filter="all">
+          全部 <span id="unmasked-filter-all-count" class="filter-count">0</span>
+        </button>
+        <button type="button" class="unmasked-filter-btn" data-unmasked-filter="id_card">
+          身份证号 <span id="unmasked-filter-id-count" class="filter-count">0</span>
+        </button>
+        <button type="button" class="unmasked-filter-btn" data-unmasked-filter="bank_card">
+          银行卡号 <span id="unmasked-filter-bank-count" class="filter-count">0</span>
+        </button>
+        <button type="button" class="unmasked-filter-btn" data-unmasked-filter="phone">
+          手机号 <span id="unmasked-filter-phone-count" class="filter-count">0</span>
+        </button>
+      </div>
+      <label class="checkbox-label">
+        <input id="toggle-expand-unmasked" type="checkbox">
+        <span>展开未脱敏明细</span>
+      </label>
+    </div>
+    <div id="report-cards" class="report-cards"></div>
+  </div>
+
+  <div id="result-pane-masked" class="result-pane">
+    <div id="masked-report-cards" class="report-cards"></div>
+  </div>
+
+  <div id="manual-review-section" class="result-pane manual-review-box">
+    <div class="manual-review-toolbar">
+      <span class="muted-text">收集验证码拦截、扫描件 PDF、超大文档、旧版 Office 与压缩包线索，绝不绕过验证码</span>
+      <div class="review-filter-group">
+        <button type="button" class="review-filter-btn active" data-review-filter="all">全部</button>
+        <button type="button" class="review-filter-btn" data-review-filter="captcha">需验证码</button>
+        <button type="button" class="review-filter-btn" data-review-filter="empty_pdf">扫描件PDF</button>
+        <button type="button" class="review-filter-btn" data-review-filter="oversized_doc">超大文档</button>
+        <button type="button" class="review-filter-btn" data-review-filter="legacy_office">旧版Office</button>
+        <button type="button" class="review-filter-btn" data-review-filter="archive">压缩包</button>
+      </div>
+    </div>
+    <div id="manual-review-list" class="manual-review-table-wrap"></div>
+  </div>
+
+  <div id="error-reports-section" class="result-pane error-reports-box">
+    <div class="manual-review-toolbar">
+      <span class="muted-text">自动汇总 404、站外重定向拦截、重定向死循环与连接超时记录，不干扰主结果浏览</span>
+      <div class="review-filter-group">
+        <button type="button" class="error-filter-btn active" data-error-filter="all">全部</button>
+        <button type="button" class="error-filter-btn" data-error-filter="http_404">404</button>
+        <button type="button" class="error-filter-btn" data-error-filter="redirect">重定向拦截</button>
+        <button type="button" class="error-filter-btn" data-error-filter="connection">连接/超时</button>
+        <button type="button" class="error-filter-btn" data-error-filter="other">其他</button>
+      </div>
+    </div>
+    <div id="error-reports-list" class="manual-review-table-wrap"></div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='leak.js') }}"></script>
+{% endblock %}
