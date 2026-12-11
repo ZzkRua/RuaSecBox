@@ -9,6 +9,7 @@ from flask import Flask, Response, jsonify, render_template, request, session
 
 from ruasecbox import __version__
 from ruasecbox.modules.leak import web as leak_web
+from ruasecbox.modules.sqli import web as sqli_web
 from ruasecbox.web.registry import ToolRegistry
 from ruasecbox.web.tasks import ScanJobManager
 
@@ -51,6 +52,8 @@ def create_app(test_config: dict[str, Any] | None = None) -> Flask:
 
     registry.register(leak_web.TOOL_META)
     app.register_blueprint(leak_web.bp)
+    registry.register(sqli_web.TOOL_META)
+    app.register_blueprint(sqli_web.bp)
 
     @app.context_processor
     def inject_globals() -> dict[str, Any]:

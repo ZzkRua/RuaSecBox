@@ -6,6 +6,7 @@ import webbrowser
 
 from ruasecbox import __version__
 from ruasecbox.modules.leak import cli as leak_cli
+from ruasecbox.modules.sqli import cli as sqli_cli
 
 
 def _handle_web(args: argparse.Namespace) -> int:
@@ -40,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", metavar="<模块>")
     subparsers.required = True
     leak_cli.register_subparser(subparsers)
+    sqli_cli.register_subparser(subparsers)
 
     web_parser = subparsers.add_parser(
         "web",

@@ -1166,3 +1166,93 @@ textarea:focus {
     transform: none;
   }
 }
+
+/* ---------- 模块二：表格网格、高级参数折叠区与提取结果 ---------- */
+.form-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.advanced-block {
+  margin-top: 18px;
+  border: 1px dashed var(--green-border);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  padding: 0 14px;
+}
+
+.advanced-block[open] {
+  padding-bottom: 16px;
+}
+
+.advanced-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  list-style: none;
+  padding: 12px 0;
+  font-weight: 600;
+  font-size: 0.94rem;
+  color: var(--green-hover);
+  user-select: none;
+}
+
+.advanced-summary::after {
+  content: "▾";
+  font-size: 0.95rem;
+  transition: transform 0.16s ease;
+}
+
+.advanced-block[open] .advanced-summary::after {
+  transform: rotate(180deg);
+}
+
+.advanced-summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-summary:hover {
+  color: var(--green-primary);
+}
+
+.advanced-block[open] .advanced-summary {
+  border-bottom: 1px solid var(--green-border);
+  margin-bottom: 14px;
+}
+
+.advanced-block .form-grid {
+  margin-top: 10px;
+}
+
+.advanced-block .form-grid:first-of-type {
+  margin-top: 0;
+}
+
+.result-output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.result-output-code {
+  display: block;
+  padding: 10px 12px;
+  font-size: 0.96rem;
+  word-break: break-all;
+  user-select: all;
+  border: 1px solid var(--green-border);
+}
+
+.btn-secondary:disabled,
+.btn-danger-outline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

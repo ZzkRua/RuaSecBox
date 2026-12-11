@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+
+{% block title %}Cookie 布尔盲注 · RuaSecBox{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <div class="hero-eyebrow">模块二 · 注入利用</div>
+    <h1>Cookie 布尔盲注提取</h1>
+    <p class="muted-text">
+      注入点当前固定为 <strong>Cookie</strong>（URL 参数与请求头暂不支持）；按二分法逐字符猜解（约 <code>log₂(字符集) × 长度</code> 次请求），结果只保存于当前进程内存、不写入磁盘或历史存档，仅限授权靶场、SRC 范围与自建环境。
+    </p>
+  </div>
+</header>
+
+<section class="panel">
+  <h2>目标配置</h2>
+
+  <div class="field-group">
+    <label class="label-with-tip" for="url">
+      <span>目标 URL</span>
+      <span class="help-tip" tabindex="0"
+        data-tip="干啥的：带注入点的那个页面完整地址。注入发生在 Cookie 里，所以 URL 本身不需要带 payload。&#10;怎么调：直接从浏览器地址栏复制，例如 https://xxx.web-security-academy.net/filter?category=Gifts。">?</span>
+    </label>
+    <textarea
+      id="url"
+      rows="3"
+      placeholder="https://xxxx.web-security-academy.net/filter?category=Gifts&#10;URL 本身不用带 payload，注入发生在下面的 Cookie 模板里"
+    ></textarea>
+  </div>
+
+  <div class="field-group">
+    <div class="result-output-head">
+      <label class="label-with-tip" for="cookie-template">
+        <span>Cookie 模板（在注入位置写 {payload}）</span>
+        <span class="help-tip" tabindex="0"
+          data-tip="干啥的：把 F12 里的整条 Cookie 粘进来，在要注入的那个值后面写 {payload}，程序会把占位符换成 ' AND (条件)--; 。&#10;怎么调：例如 TrackingId=abc123{payload}; session=xyz。&#10;快捷操作：在下方输入框中点选位置后，点击右侧「插入 {payload}」按钮即可自动填入。">?</span>
+      </label>
+      <button class="btn btn-secondary btn-mini" id="insert-payload-btn" type="button">插入 {payload}</button>
+    </div>
+    <textarea
+      id="cookie-template"
+      rows="2"
+      placeholder="TrackingId=abc123{payload}; session=xyz"
+    ></textarea>
+    <p class="muted-text">从 F12 复制整条 Cookie，在要注入的位置点一下再点右上角「插入 <code>{payload}</code>」（也可手动填写）。</p>
+  </div>
+
+  <div class="form-grid form-grid-2">
+    <div class="field-group">
+      <label class="label-with-tip" for="success-flag">
+        <span>成功判定文本</span>
+        <span class="help-tip" tabindex="0"
+          data-tip="干啥的：SQL 条件为「真」时页面上必须出现的文字。程序对每次请求检查这段文本，出现算真、不出现算假。&#10;怎么调：PortSwigger 靶场默认是 Welcome back；换站点时先在浏览器里手动构造一次真/假两种请求，找出稳定的页面差异。">?</span>
+      </label>
+      <input id="success-flag" type="text" autocomplete="off" value="Welcome back">
+    </div>
+    <div class="field-group">
+      <label class="label-with-tip" for="table">
+        <span>表名</span>
+        <span class="help-tip help-tip-right" tabindex="0"
+          data-tip="要查询的目标表。PortSwigger 盲注实验默认是 users。">?</span>
+      </label>
+      <input id="table" type="text" autocomplete="off" value="users">
+    </div>
+    <div class="field-group">
+      <label class="label-with-tip" for="column">
+        <span>列名</span>
+        <span class="help-tip" tabindex="0"
+          data-tip="要提取的那个字段，通常是 password。">?</span>
+      </label>
+      <input id="column" type="text" autocomplete="off" value="password">
+    </div>
+    <div class="field-group">
+      <label class="label-with-tip" for="where-clause">
+        <span>WHERE 条件</span>
+        <span class="help-tip help-tip-right" tabindex="0"
+          data-tip="限定查哪一行，默认 username='administrator'。改别的用户就替换等号右边的值。">?</span>
+      </label>
+      <input id="where-clause" type="text" autocomplete="off" value="username='administrator'">
+    </div>
+  </div>
+
+  <details class="advanced-block">
+    <summary class="advanced-summary">高级参数：闭合符 / 注释符 / 限速 / 代理</summary>
+    <div class="form-grid">
+      <div class="field-group">
+        <label class="label-with-tip" for="quote">
+          <span>闭合符</span>
+          <span class="help-tip" tabindex="0"
+            data-tip="干啥的：把目标 SQL 里原有的引号闭掉，让后面的 AND 能接着执行。&#10;怎么调：字符串型注入填单引号 '；数字型注入留空；原语句被括号包着的填 ') 。">?</span>
+        </label>
+        <input id="quote" type="text" autocomplete="off" value="'" placeholder="单引号 / 留空(数字型) / ') ">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="comment">
+          <span>注释符</span>
+          <span class="help-tip" tabindex="0"
+            data-tip="干啥的：把 SQL 语句后面多余的部分注释掉，避免语法错误。&#10;怎么调：MySQL 用 --; 或 #；PostgreSQL / Oracle 用 -- 。⚠ 模板里如果已经有分号，会出现 --;; ，不影响功能。">?</span>
+        </label>
+        <input id="comment" type="text" autocomplete="off" value="--;" placeholder="--; 或 -- 或 #">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="max-length">
+          <span>长度上限</span>
+          <span class="help-tip help-tip-right" tabindex="0"
+            data-tip="干啥的：猜密码长度的上限，二分法从 1 猜到这个数。&#10;怎么调：默认 80 足够；如果结果刚好等于这个值，说明密码可能更长，把它调大再来一次。">?</span>
+        </label>
+        <input id="max-length" type="number" value="80" min="8" max="512">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="field-group">
+        <label class="label-with-tip" for="char-min">
+          <span>字符码下限</span>
+          <span class="help-tip" tabindex="0"
+            data-tip="干啥的：可打印字符的 ASCII 起点，默认 32（空格）。&#10;怎么调：一般不用动；确认密码只有字母数字时可以收窄来提速。">?</span>
+        </label>
+        <input id="char-min" type="number" value="32" min="1" max="126">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="char-max">
+          <span>字符码上限</span>
+          <span class="help-tip" tabindex="0"
+            data-tip="干啥的：可打印字符的 ASCII 终点，默认 126（~）。&#10;怎么调：32～126 覆盖全部可打印 ASCII，通常不用改。">?</span>
+        </label>
+        <input id="char-max" type="number" value="126" min="2" max="126">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="delay">
+          <span>请求间隔（秒）</span>
+          <span class="help-tip help-tip-right" tabindex="0"
+            data-tip="干啥的：每次请求之间停多久。盲注要发几百次请求，频率太高容易被 WAF 限速或封。&#10;怎么调：靶场可以留 0；真实站点建议 0.1～0.5。">?</span>
+        </label>
+        <input id="delay" type="number" value="0" min="0" max="10" step="0.1">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="timeout">
+          <span>请求超时（秒）</span>
+          <span class="help-tip" tabindex="0"
+            data-tip="干啥的：单次请求最多等多久，超时算一次失败。&#10;怎么调：网络慢就调大，默认 10 秒。">?</span>
+        </label>
+        <input id="timeout" type="number" value="10" min="1" max="120" step="1">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="retries">
+          <span>失败重试次数</span>
+          <span class="help-tip" tabindex="0"
+            data-tip="干啥的：单次请求超时或断连时，自动再试几次。&#10;怎么调：默认 2 次；手机热点不稳定时调大到 3～5。">?</span>
+        </label>
+        <input id="retries" type="number" value="2" min="0" max="10">
+      </div>
+      <div class="field-group">
+        <label class="label-with-tip" for="proxy">
+          <span>代理（可留空）</span>
+          <span class="help-tip help-tip-right" tabindex="0"
+            data-tip="干啥的：访问靶场需要走代理时填这里。&#10;怎么调：例如 http://127.0.0.1:17890；留空表示直连，不读系统代理环境变量。">?</span>
+        </label>
+        <input id="proxy" type="text" autocomplete="off" placeholder="http://127.0.0.1:17890">
+      </div>
+    </div>
+  </details>
+
+  <div class="action-buttons">
+    <button class="btn btn-primary" id="start-btn" type="button">开始提取</button>
+    <button class="btn btn-danger-outline" id="stop-btn" type="button" disabled>停止</button>
+  </div>
+
+  <div class="alert-error hidden" id="error-box"></div>
+</section>
+
+<section class="panel">
+  <h2>提取进度</h2>
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">目标长度</span>
+      <strong class="kpi-value" id="kpi-length">—</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">已请求</span>
+      <strong class="kpi-value" id="kpi-requests">0</strong>
+    </div>
+    <div class="kpi-card kpi-warn">
+      <span class="kpi-label">失败</span>
+      <strong class="kpi-value" id="kpi-errors">0</strong>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">状态</span>
+      <strong class="kpi-value" id="kpi-status">待启动</strong>
+    </div>
+  </div>
+
+  <div class="progress-box">
+    <div class="progress-head">
+      <span id="progress-label">尚未开始</span>
+      <span id="progress-pos">0 / 0</span>
+    </div>
+    <progress class="progress-native" id="progress-bar" value="0" max="100"></progress>
+  </div>
+
+  <div class="field-group">
+    <div class="result-output-head">
+      <span class="label-with-tip">已提取内容</span>
+      <button class="btn btn-secondary btn-mini" id="copy-btn" type="button" disabled>复制结果</button>
+    </div>
+    <code class="result-output-code" id="password-box">—</code>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='sqli.js') }}"></script>
+{% endblock %}
