@@ -1,6 +1,6 @@
 # RuaSecBox
 
-> 面向**个人安全学习、授权靶场与 SRC 漏洞挖掘**的模块化安全工具箱（Web + CLI 双入口）——按「程序比人有明显优势的麻烦活」选型，当前内置敏感信息泄露审计（`leak`）与 Cookie 布尔盲注（`sqli`）两个模块；其中 `leak` 支持纯内存多格式文档解析与「未脱敏 / 批量弱脱敏 / 待人工核验」三路分流，**该模块全程强制打码、不落盘明文**。
+> 面向**个人安全学习、授权靶场与 SRC 漏洞挖掘**的模块化安全工具箱（Web + CLI 双入口）——按「程序比人有明显优势的麻烦活」选型，当前内置敏感信息泄露审计（`leak`）与 Cookie 盲注（`sqli`）两个模块；其中 `leak` 支持纯内存多格式文档解析与「未脱敏 / 批量弱脱敏 / 待人工核验」三路分流，**该模块全程强制打码、不落盘明文**。
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Flask 3.x](https://img.shields.io/badge/Flask-3.x-267453)
@@ -32,11 +32,11 @@
 
 ![RuaSecBox 工具箱首页](docs/images/home.png)
 
-### 模块一工作台：本地扫描、去重危害量化、三类分流过滤与默认折叠展示
+### 模块一工作台 · 本地文件与目录审计
 
 ![RuaSecBox 敏感信息泄露审计工作台](docs/images/leak-workbench.png)
 
-### 模块二工作台：Cookie 模板一键插槽、二分猜解进度与一键复制结果
+### 模块二工作台 · 隐私控制栏与空白配置表单
 
 ![RuaSecBox Cookie 盲注工作台](docs/images/sqli-workbench.png)
 
@@ -57,7 +57,7 @@
 
 ## 内置模块二：Cookie 盲注（`sqli`）
 
-> **注入点当前固定为 Cookie**（如 `TrackingId`）；URL 参数注入与请求头注入暂不支持。
+> **注入点当前固定为 Cookie**（如 `TrackingId`）；URL 参数注入与请求头注入暂不支持。表单默认值以 PortSwigger Web Security Academy 公开靶场为例，切换其他授权环境时按实际响应差异自行调整。
 
 | 能力维度 | 实现要点 |
 | --- | --- |
@@ -142,7 +142,7 @@ RuaSecBox/
 ├── pyproject.toml                 # 包元数据与 ruasecbox CLI 入口定义
 ├── requirements.txt               # 运行依赖清单（flask / requests / bs4 / openpyxl / python-docx / pypdf）
 ├── .github/workflows/ci.yml       # GitHub Actions 自动化单测与 CLI 冒烟检查
-├── docs/images/                   # README 预览截图（合成样本 / 公开靶场演示）
+├── docs/images/                   # 首页、模块一与模块二空白工作台预览
 ├── ruasecbox/
 │   ├── cli.py                     # 顶层 CLI 分发器（web / leak / sqli ...）
 │   ├── core/                      # 首个模块的基础设施（后续模块按需抽取复用）
@@ -167,9 +167,11 @@ RuaSecBox/
 │       │   └── web.py             # /tools/leak/* 蓝图
 │       └── sqli/                  # 模块二：Cookie 盲注（布尔/时间 + 管理员定位）
 │           ├── engine.py          # 二分引擎（ask / get_length / get_char）
-│           ├── cli.py             # ruasecbox sqli run 子命令
+│           ├── names.py           # 管理员名单逐条判定
+│           ├── union.py           # UNION 拖库解析与线索标注
+│           ├── cli.py             # ruasecbox sqli run / names 子命令
 │           └── web.py             # /tools/sqli/* 蓝图
-└── tests/                         # 64 项单元测试与本地模拟站端到端测试（全合成样本）
+└── tests/                         # 70 项单元测试、会话隔离测试与本地模拟站测试（全合成样本）
 ```
 
 ---
@@ -177,7 +179,8 @@ RuaSecBox/
 ## 迭代路线
 
 - **v0.1.0（首版发布）**：完成 `RuaSecBox` 插件化核心骨架与模块一 **`leak`（敏感信息泄露审计）**；打通主域名优先发现、8 线程并发按 Host 限速、死主机与 502/503/504 熔断、多类站群分页穿透、SHA-256 附件去重、4 页签分流过滤与默认折叠展示、批量弱脱敏高亮、5 类人工核验线索闭环及脱敏历史临时存档（43 项测试全部通过）。
-- **v0.2.0（当前版本 · 新增模块二 `sqli`）**：新增 Cookie 盲注模块，支持布尔与时间双判据（时间判据带自动基线校准）、payload 模板自定义 SQL 结构、二分法逐字符提取、跨数据库语法，以及管理员定位（名单判定逐个问 + UNION 一次拖库并标线索）；明确审计类模块强制打码与利用类模块仅存内存的分层边界，CLI 与 Web 双入口协同（64 项测试全部通过）。
+- **v0.2.0（2026-12-11）**：新增模块二 `sqli`，明确审计类模块强制打码与利用类模块仅存内存的分层边界，CLI 与 Web 双入口协同。
+- **v0.2.1（2026-12-13）**：统一首页、导航和工作台样式，修复部分勾选时相邻字段的上下文脱敏问题；模块二加入时间判据和管理员定位；网页任务按会话隔离，历史列表只返回摘要，支持遮挡敏感内容与清除本会话记录（70 项测试全部通过）。
 - **后续方向**：继续遵循真实痛点驱动原则，在后续的学习、靶场练习与 SRC 挖掘中按需接入新模块（挂载于 `ruasecbox/modules/` 并注册至 `ToolRegistry`）。
 
 ---

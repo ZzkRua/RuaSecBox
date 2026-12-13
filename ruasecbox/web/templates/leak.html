@@ -4,13 +4,9 @@
 
 {% block content %}
 <header class="page-header">
-  <div>
-    <div class="hero-eyebrow">模块一 · 敏感信息泄露审计</div>
-    <h1>主域名自动发现与本地文档审计</h1>
-    <p class="muted-text">
-      直接输入授权主域名即可优先挖掘公示/名单/资助栏目及无后缀附件（如 <code>/__local/</code>、<code>download.jsp</code>）；所有结果强制脱敏，并标注「原文未脱敏」与「原文已脱敏」。
-    </p>
-  </div>
+  <div class="hero-eyebrow">模块 01</div>
+  <h1>敏感信息泄露审计</h1>
+  <p>检查授权网页或本机文件中的身份证号、银行卡号和手机号。报告会标明原文是否已打码，无法核查的内容请人工复核。</p>
 </header>
 
 <section class="panel">
@@ -171,9 +167,9 @@
   <div id="tab-local" class="tab-pane">
     <div class="local-split">
       <form id="local-upload-form" class="stack-form sub-panel">
-        <h3>方式 A：选择或拖入本地文件（内存解析，不落盘）</h3>
+        <h3>选择本地文件</h3>
         <div id="dropzone" class="dropzone">
-          <p>点击选择或将文件拖拽到此处</p>
+          <p>点击选择文件，或将文件拖到这里</p>
           <small>支持 .txt / .csv / .html / .xlsx / .docx / 文本型 .pdf</small>
           <input
             id="local-file-input"
@@ -189,7 +185,7 @@
       </form>
 
       <form id="local-path-form" class="stack-form sub-panel">
-        <h3>方式 B：扫描本机指定文件或文件夹路径</h3>
+        <h3>指定文件或目录</h3>
         <div class="field-group">
           <label for="local-path-input">文件或文件夹绝对路径</label>
           <input
@@ -220,7 +216,7 @@
 </section>
 
 <section id="history-bar" class="panel history-bar hidden">
-  <span class="history-bar-label">临时存档（最近 20 次，重启/新扫描不丢失）：</span>
+  <span class="history-bar-label">本机历史 · 最近 20 次</span>
   <select id="history-job-select" class="history-select" aria-label="历史扫描记录"></select>
   <button id="history-clear-btn" type="button" class="btn btn-secondary btn-mini">清空历史</button>
 </section>

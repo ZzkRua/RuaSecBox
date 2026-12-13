@@ -1,50 +1,52 @@
+{% from "icons.html" import icon %}
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{% block title %}RuaSecBox · 个人安全实战工具箱{% endblock %}</title>
+  <title>{% block title %}RuaSecBox · 安全工具箱{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+  <a class="skip-link" href="#workspace">跳到主内容</a>
   <div class="app-shell">
     <aside class="sidebar">
       <a class="brand" href="{{ url_for('home') }}">
-        <span class="brand-badge">R</span>
-        <span class="brand-text">
-          <strong>RuaSecBox</strong>
-          <small>v{{ app_version }} · 安全百宝箱</small>
-        </span>
+        {{ icon('box') }} RuaSecBox
+        <small>v{{ app_version }}</small>
       </a>
 
       <nav class="nav-list" aria-label="工具箱导航">
-        <a
-          class="nav-item {% if active_tool == 'home' %}active{% endif %}"
-          href="{{ url_for('home') }}"
-        >
-          工具箱首页
+        <a class="nav-item" href="{{ url_for('home') }}"
+           {% if active_tool == 'home' %}aria-current="page"{% endif %}>
+          {{ icon('home') }}<span>工具箱首页</span>
         </a>
-
-        <div class="nav-section-title">已挂载工具</div>
+        <div class="nav-section-title">我的工具</div>
         {% for tool in tools %}
-        <a
-          class="nav-item {% if active_tool == tool.slug %}active{% endif %}"
-          href="{{ url_for(tool.endpoint) }}"
-        >
-          <span>{{ tool.name }}</span>
-          <span class="nav-pill">{{ tool.badge }}</span>
+        <a class="nav-item" href="{{ url_for(tool.endpoint) }}"
+           {% if active_tool == tool.slug %}aria-current="page"{% endif %}>
+          {{ icon(tool.slug) }}<span>{{ tool.name }}</span>
         </a>
         {% endfor %}
       </nav>
 
       <div class="sidebar-footer">
-        <p>本地回环运行 · 仅限授权测试</p>
-        <p>敏感信息审计强制打码 · 不落盘明文</p>
+        {{ icon('shield') }} 仅限已授权的安全测试
       </div>
     </aside>
 
-    <main class="main-content">
+    <main class="main-content" id="workspace">
+      <div class="workspace-bar">
+        <div class="breadcrumb">
+          <a href="{{ url_for('home') }}">工作台</a>
+          {{ icon('chevron') }}
+          {% if active_tool == 'home' %}首页{% else %}
+          {% for tool in tools if active_tool == tool.slug %}{{ tool.name }}{% endfor %}
+          {% endif %}
+        </div>
+        <span class="host">{{ icon('monitor') }} {{ request.host }}</span>
+      </div>
       {% block content %}{% endblock %}
     </main>
   </div>

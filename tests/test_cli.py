@@ -8,6 +8,9 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
+
+from werkzeug.serving import ThreadedWSGIServer
 
 from ruasecbox import __version__
 from ruasecbox.cli import main
@@ -15,6 +18,40 @@ from ruasecbox.modules.leak.validators import compute_cn_id_checksum
 
 
 class CliTests(unittest.TestCase):
+    def test_busy_web_port_does_not_open_existing_service(self) -> None:
+        # Match the previous launcher's socket options, including Windows reuse.
+        with ThreadedWSGIServer("127.0.0.1", 0, None) as existing:
+            port = str(existing.server_port)
+            output = io.StringIO()
+            with (
+                patch("ruasecbox.web.create_app"),
+                patch.object(ThreadedWSGIServer, "serve_forever") as serve,
+                patch("ruasecbox.cli.threading.Thread") as browser_thread,
+                redirect_stdout(output),
+                redirect_stderr(output),
+            ):
+                code = main(["web", "--port", port])
+            self.assertEqual(code, 1)
+            self.assertIn(port, output.getvalue())
+            self.assertNotIn("工具箱已启动", output.getvalue())
+            serve.assert_not_called()
+            browser_thread.assert_not_called()
+
+    def test_web_uses_bound_port_for_browser(self) -> None:
+        with (
+            patch("ruasecbox.web.create_app"),
+            patch.object(ThreadedWSGIServer, "serve_forever", autospec=True) as serve,
+            patch("ruasecbox.cli.threading.Thread") as browser_thread,
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(main(["web", "--port", "0"]), 0)
+        port = serve.call_args.args[0].server_port
+        self.assertGreater(port, 0)
+        url = f"http://127.0.0.1:{port}"
+        self.assertIn(url, output.getvalue())
+        self.assertEqual(browser_thread.call_args.kwargs["args"], (url,))
+        browser_thread.return_value.start.assert_called_once()
+
     def test_version_flag(self) -> None:
         buf = io.StringIO()
         with redirect_stdout(buf):

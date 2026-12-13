@@ -22,10 +22,7 @@ TOOL_META = ToolMeta(
     slug="leak",
     name="敏感信息泄露审计",
     category="信息泄露排查",
-    summary=(
-        "支持输入高校主域名自动发现公示文章与无后缀附件，或扫描本地办公文档；"
-        "检测身份证号、手机号和银行卡号，强制脱敏输出并标注原文是否已脱敏。"
-    ),
+    summary="核查本地文件和授权网页，区分原文未打码、已打码和需要人工复核的内容。",
     endpoint="leak_web.index",
     badge="V1.4",
 )

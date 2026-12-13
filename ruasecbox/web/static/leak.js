@@ -1098,6 +1098,7 @@
           "/tools/leak/api/jobs/" + encodeURIComponent(chosenId)
         );
         const snap = await resp.json();
+        if (viewingJobId !== chosenId) return;
         if (!resp.ok) {
           showError(snap.error || "加载历史扫描结果失败");
           return;
@@ -1113,16 +1114,36 @@
 
   if (historyClearBtn) {
     historyClearBtn.addEventListener("click", async () => {
-      showError("");
-      const resp = await fetch("/tools/leak/api/jobs/clear", {
-        method: "POST",
-        headers: { "X-CSRF-Token": csrfToken },
-      });
-      if (!resp.ok) {
+      if (!window.confirm("永久清除本机已结束的审计记录？运行中和暂停的任务会保留，已导出的文件不受影响。")) return;
+      historyClearBtn.disabled = true;
+      try {
+        showError("");
+        const resp = await fetch("/tools/leak/api/jobs/clear", {
+          method: "POST",
+          headers: { "X-CSRF-Token": csrfToken },
+        });
+        if (!resp.ok) throw new Error();
+        viewingJobId = activeJobId;
+        if (!activeJobId || lastSnapshot?.job_id !== activeJobId) {
+          resultsSection.classList.add("hidden");
+          [reportCards, maskedReportCards, manualReviewList, errorReportsList].forEach(clearChildren);
+          [exportMdLink, exportJsonLink].forEach((link) => link.removeAttribute("href"));
+          lastSnapshot = null;
+          userDetailsOverrides.clear();
+          Object.keys(lastRenderedSigs).forEach((key) => { lastRenderedSigs[key] = ""; });
+        }
+        if (!activeJobId) {
+          progressBox.classList.add("hidden");
+          progressUrlText.textContent = "";
+        }
+        clearChildren(historyJobSelect);
+        historyBar.classList.add("hidden");
+        await refreshHistoryJobs(activeJobId);
+      } catch {
         showError("清空历史记录失败");
-        return;
+      } finally {
+        historyClearBtn.disabled = false;
       }
-      await refreshHistoryJobs("");
     });
   }
 

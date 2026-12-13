@@ -1,12 +1,20 @@
 """Top-level CLI entrypoint for RuaSecBox."""
 
 import argparse
+import sys
 import threading
 import webbrowser
+
+from werkzeug.serving import ThreadedWSGIServer
 
 from ruasecbox import __version__
 from ruasecbox.modules.leak import cli as leak_cli
 from ruasecbox.modules.sqli import cli as sqli_cli
+
+
+class _LocalServer(ThreadedWSGIServer):
+    # Windows permits two live listeners on the same address with SO_REUSEADDR.
+    allow_reuse_address = sys.platform != "win32"
 
 
 def _handle_web(args: argparse.Namespace) -> int:
@@ -14,15 +22,26 @@ def _handle_web(args: argparse.Namespace) -> int:
     from ruasecbox.web import create_app
 
     app = create_app()
-    browser_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
-    url = f"http://{browser_host}:{args.port}"
-    print(f"RuaSecBox 工具箱已启动: {url} （按 Ctrl+C 停止）")
-    if not args.no_browser:
-        timer = threading.Timer(0.8, webbrowser.open, args=(url,))
-        timer.daemon = True
-        timer.start()
+    try:
+        server = _LocalServer(args.host, args.port, app)
+    except SystemExit as exc:
+        # Werkzeug closes its socket and exits when binding fails.
+        if exc.code != 1:
+            raise
+        print(
+            f"无法监听 {args.host}:{args.port}。请检查地址和端口。"
+            "若已启动 RuaSecBox，请关闭旧窗口后再试，或用 --port 指定其他端口。",
+            file=sys.stderr,
+        )
+        return 1
 
-    app.run(host=args.host, port=args.port, debug=False, threaded=True)
+    with server:
+        browser_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
+        url = f"http://{browser_host}:{server.server_port}"
+        print(f"RuaSecBox 工具箱已启动: {url} （按 Ctrl+C 停止）", flush=True)
+        if not args.no_browser:
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        server.serve_forever()
     return 0
 
 

@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """Flask blueprint for the ``布尔盲注提取`` Web tool panel."""
 
+import secrets
 import threading
 import time
 import uuid
 
-from flask import Blueprint, Response, jsonify, render_template, request
+from flask import Blueprint, Response, jsonify, render_template, request, session
 
 from ruasecbox.modules.sqli.engine import BlindInjector
 from ruasecbox.modules.sqli.names import check_names
@@ -14,8 +15,8 @@ from ruasecbox.web.registry import ToolMeta
 TOOL_META = ToolMeta(
     slug="sqli",
     name="Cookie 盲注",
-    category="注入利用",
-    summary="Cookie 型盲注的二分法逐字符提取，支持布尔与时间两种判据，仅限授权靶场、SRC 范围与自建环境。",
+    category="授权靶场",
+    summary="用于授权环境中的学习与复盘。网页结果默认遮挡，可手动清除当前会话记录。",
     endpoint="sqli_web.index",
     badge="V0.2",
 )
@@ -27,6 +28,13 @@ _INJECTORS: dict[str, BlindInjector] = {}
 _LOCK = threading.Lock()
 
 _MAX_JOBS = 20
+
+
+def _session_id() -> str:
+    """Use an opaque owner ID, never task data, in the signed session cookie."""
+    if "private_owner" not in session:
+        session["private_owner"] = secrets.token_hex(16)
+    return session["private_owner"]
 
 
 def _prune() -> None:
@@ -46,8 +54,10 @@ def _prune() -> None:
 
 def _new_job(kind: str = "blind", total: int = 0) -> str:
     job_id = uuid.uuid4().hex[:12]
+    owner = _session_id()
     with _LOCK:
         _JOBS[job_id] = {
+            "_owner": owner,
             "id": job_id,
             "kind": kind,
             "status": "running",
@@ -109,6 +119,7 @@ def _text(payload: dict, key: str, default: str = "") -> str:
 
 @bp.get("/")
 def index() -> str:
+    _session_id()
     return render_template("sqli.html", active_tool="sqli")
 
 
@@ -340,15 +351,18 @@ def api_union_dump() -> tuple[Response, int] | Response:
 def api_progress(job_id: str) -> tuple[Response, int] | Response:
     with _LOCK:
         job = _JOBS.get(job_id)
-        if job is None:
+        if job is None or job["_owner"] != session.get("private_owner"):
             return jsonify({"error": "任务不存在或已过期"}), 404
-        snapshot = dict(job)
+        snapshot = {k: v for k, v in job.items() if k != "_owner"}
     return jsonify(snapshot)
 
 
 @bp.post("/api/stop/<job_id>")
 def api_stop(job_id: str) -> tuple[Response, int] | Response:
     with _LOCK:
+        job = _JOBS.get(job_id)
+        if job is None or job["_owner"] != session.get("private_owner"):
+            return jsonify({"error": "任务不存在或已结束"}), 404
         injector = _INJECTORS.get(job_id)
     if injector is None:
         return jsonify({"error": "任务不存在或已结束"}), 404
@@ -359,18 +373,31 @@ def api_stop(job_id: str) -> tuple[Response, int] | Response:
 
 @bp.get("/api/history")
 def api_history() -> Response:
+    owner = session.get("private_owner")
     with _LOCK:
         items = [
             {
                 "id": job["id"],
                 "status": job["status"],
-                "password": job["password"],
-                "length": job["length"],
                 "requests": job["requests"],
                 "started_at": job["started_at"],
             }
             for job in _JOBS.values()
-            if job["status"] != "running"
+            if job["_owner"] == owner and job["status"] in ("done", "error")
         ]
     items.sort(key=lambda item: item["started_at"], reverse=True)
     return jsonify({"items": items[:10]})
+
+
+@bp.post("/api/clear")
+def api_clear() -> Response:
+    """Forget this browser session's records, including partial results."""
+    owner = session.get("private_owner")
+    with _LOCK:
+        ids = [jid for jid, job in _JOBS.items() if job["_owner"] == owner]
+        for jid in ids:
+            injector = _INJECTORS.pop(jid, None)
+            if injector is not None:
+                injector.stop()
+            del _JOBS[jid]
+    return jsonify({"cleared": len(ids)})
