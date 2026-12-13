@@ -73,6 +73,13 @@ class CliTests(unittest.TestCase):
             self.assertNotIn(synthetic_id, out_text)
             self.assertNotIn(synthetic_phone, out_text)
 
+            for fmt in ("text", "json", "markdown"):
+                with self.subTest(fmt=fmt), redirect_stdout(io.StringIO()) as output:
+                    code = main(["leak", "local", str(sample), "--types", "id_card", "--format", fmt])
+                    self.assertEqual(code, 0)
+                    self.assertNotIn(synthetic_phone, output.getvalue())
+                    self.assertIn("139****5678", output.getvalue())
+
             buf_json = io.StringIO()
             with redirect_stdout(buf_json):
                 code_json = main(["leak", "local", str(sample), "--format", "json"])

@@ -1256,3 +1256,21 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+/* UNION 拖库结果表 */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+.data-table th,
+.data-table td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+  word-break: break-all;
+}
+.data-table th {
+  background: var(--bg-soft);
+  font-weight: 600;
+}

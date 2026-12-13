@@ -363,6 +363,32 @@ def _collect_candidates(
     return candidates
 
 
+def _redact_matches(
+    text: str, matches: list[_CandidateMatch]
+) -> tuple[str, list[tuple[_CandidateMatch, int, int, str]]]:
+    """按原文顺序打码，记录每个字段在新文本中的位置。"""
+    parts = []
+    positions = []
+    cursor = 0
+    length = 0
+
+    for item in matches:
+        # cursor 指向原文，length 记录已经拼好的新文本长度。
+        prefix = text[cursor:item.start]
+        parts.append(prefix)
+        length += len(prefix)
+
+        value = redact_value(item.raw_text, item.finding_type)
+        start = length
+        parts.append(value)
+        length += len(value)
+        positions.append((item, start, length, value))
+        cursor = item.end
+
+    parts.append(text[cursor:])
+    return "".join(parts), positions
+
+
 def detect_in_text(
     text: str,
     *,
@@ -393,38 +419,22 @@ def detect_in_text(
             continue
         accepted.append(cand)
 
-    accepted_sorted = sorted(accepted, key=lambda c: c.start)
-    if enabled_types is not None:
-        allowed_set = frozenset(enabled_types)
-        accepted_sorted = [
-            item for item in accepted_sorted if item.finding_type in allowed_set
-        ]
-        if not accepted_sorted:
-            return []
+    # 第一步：所有识别出的字段都打码，包括用户没勾选的类型。
+    accepted.sort(key=lambda item: item.start)
+    safe_text, positions = _redact_matches(text, accepted)
 
-    # Redact ALL accepted spans in one pass so snippets never leak neighboring PII.
-    pieces: list[str] = []
-    cursor = 0
-    redacted_len = 0
-    span_offsets: list[tuple[int, int, str]] = []
-    for item in accepted_sorted:
-        prefix = text[cursor:item.start]
-        pieces.append(prefix)
-        redacted_len += len(prefix)
-        new_start = redacted_len
-        redacted = redact_value(item.raw_text, item.finding_type)
-        pieces.append(redacted)
-        redacted_len += len(redacted)
-        span_offsets.append((new_start, redacted_len, redacted))
-        cursor = item.end
-    pieces.append(text[cursor:])
-    globally_redacted_text = "".join(pieces)
+    # 第二步：只给勾选的类型生成报告，上下文从打码后的文本中截取。
+    if enabled_types is not None:
+        enabled_types = frozenset(enabled_types)
 
     findings: list[Finding] = []
-    for item, (new_start, new_end, redacted) in zip(accepted_sorted, span_offsets):
-        win_start = max(0, new_start - 60)
-        win_end = min(len(globally_redacted_text), new_end + 60)
-        snippet = re.sub(r"\s+", " ", globally_redacted_text[win_start:win_end]).strip()
+    for item, start, end, redacted in positions:
+        if enabled_types is not None and item.finding_type not in enabled_types:
+            continue
+
+        left = max(0, start - 60)
+        right = end + 60
+        snippet = re.sub(r"\s+", " ", safe_text[left:right]).strip()
         findings.append(
             Finding(
                 finding_type=item.finding_type,

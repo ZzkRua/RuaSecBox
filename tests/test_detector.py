@@ -38,6 +38,36 @@ class DetectorTests(unittest.TestCase):
             self.assertNotIn(syn_phone, item.snippet)
             self.assertNotIn("19990512", item.snippet)
 
+    def test_type_filter_only_changes_reported_findings(self) -> None:
+        syn_id = make_synthetic_id("11010119990512001")
+        syn_phone = "13912345678"
+        card = make_synthetic_luhn("622202001111222")
+        spaced_card = " ".join(card[i:i + 4] for i in range(0, len(card), 4))
+        line = f"身份证号 {syn_id} 银行卡号 {spaced_card} 手机号 {syn_phone}"
+        expected = (
+            f"身份证号 1101**********{syn_id[-4:]} "
+            f"银行卡号 6222********{card[-4:]} 手机号 139****5678"
+        )
+
+        for selected in (FindingType.ID_CARD, FindingType.PHONE, FindingType.BANK_CARD):
+            with self.subTest(selected=selected):
+                hits = detect_in_text(
+                    line, source="mix.txt", location="第 1 行", enabled_types=[selected]
+                )
+                self.assertEqual([hit.finding_type for hit in hits], [selected])
+                self.assertEqual(hits[0].snippet, expected)
+
+    def test_snippet_offsets_follow_shortened_card(self) -> None:
+        card = make_synthetic_luhn("622202001111222")
+        spaced_card = " ".join(card[i:i + 4] for i in range(0, len(card), 4))
+        line = f"银行卡号 {spaced_card} {'甲' * 65} 手机号 13912345678{'乙' * 65}"
+        hits = detect_in_text(
+            line, source="mix.txt", location="第 1 行", enabled_types=[FindingType.PHONE]
+        )
+        # 银行卡打码后去掉了三个空格，手机号的上下文仍应左右各取 60 个字符。
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0].snippet, "甲" * 55 + " 手机号 139****5678" + "乙" * 60)
+
     def test_bank_card_context_gating(self) -> None:
         syn_card = make_synthetic_luhn("622202001111222")
 
@@ -129,6 +159,7 @@ class DetectorTests(unittest.TestCase):
         )
         self.assertEqual(len(filtered), 1)
         self.assertEqual(filtered[0].finding_type, FindingType.ID_CARD)
+        self.assertNotIn(syn_phone, filtered[0].snippet)
 
     def test_combo_promotion_and_62_masked_disambiguation(self) -> None:
         syn_id = make_synthetic_id("61010220000229001")

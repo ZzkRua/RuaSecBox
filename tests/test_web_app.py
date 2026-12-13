@@ -473,6 +473,7 @@ class WebAppTests(unittest.TestCase):
     def test_persisted_job_history_across_restarts_and_clear(self) -> None:
         syn_id1 = _make_synthetic_id("11010119990512001")
         syn_id2 = _make_synthetic_id("61010220000229001")
+        syn_phone = "13912345678"
         with tempfile.TemporaryDirectory() as storage_dir:
             app1 = create_app(
                 {
@@ -492,7 +493,7 @@ class WebAppTests(unittest.TestCase):
                     "enabled_types": "id_card",
                     "files": [
                         (
-                            io.BytesIO(f"身份证号 {syn_id1}\n".encode("utf-8")),
+                            io.BytesIO(f"身份证号 {syn_id1} 手机号 {syn_phone}\n".encode("utf-8")),
                             "first.txt",
                         )
                     ],
@@ -501,6 +502,7 @@ class WebAppTests(unittest.TestCase):
                 headers={"X-CSRF-Token": csrf1},
             )
             self.assertEqual(resp1.status_code, 200)
+            self.assertNotIn(syn_phone, resp1.get_data(as_text=True))
             job1 = json.loads(resp1.get_data(as_text=True))["job_id"]
 
             # Scan #2 must NOT overwrite Scan #1 in history
@@ -534,6 +536,7 @@ class WebAppTests(unittest.TestCase):
                 raw_disk = disk_file.read_text(encoding="utf-8")
                 self.assertNotIn(syn_id1, raw_disk)
                 self.assertNotIn(syn_id2, raw_disk)
+                self.assertNotIn(syn_phone, raw_disk)
 
             # Simulate full server restart with a fresh Flask app pointing at same storage_dir
             app2 = create_app(
@@ -563,6 +566,8 @@ class WebAppTests(unittest.TestCase):
             md1_text = md1.get_data(as_text=True)
             self.assertIn("本次检测范围", md1_text)
             self.assertNotIn(syn_id1, md1_text)
+            self.assertNotIn(syn_phone, md1_text)
+            self.assertIn("139****5678", md1_text)
 
             # Clear history deletes both in-memory entries and disk JSON files
             csrf2 = _extract_csrf_token(client2.get("/tools/leak/").get_data(as_text=True))

@@ -38,7 +38,7 @@
 
 ### 模块二工作台：Cookie 模板一键插槽、二分猜解进度与一键复制结果
 
-![RuaSecBox Cookie 布尔盲注工作台](docs/images/sqli-workbench.png)
+![RuaSecBox Cookie 盲注工作台](docs/images/sqli-workbench.png)
 
 ---
 
@@ -55,17 +55,19 @@
 
 ---
 
-## 内置模块二：Cookie 布尔盲注（`sqli`）
+## 内置模块二：Cookie 盲注（`sqli`）
 
 > **注入点当前固定为 Cookie**（如 `TrackingId`）；URL 参数注入与请求头注入暂不支持。
 
 | 能力维度 | 实现要点 |
 | --- | --- |
+| **双判据** | 布尔（页面是否出现成功文本）/ 时间（响应耗时是否超阈值，带自动基线校准） |
 | **二分法逐字符提取** | 先按 `LENGTH()` 二分猜长度，再按 `SUBSTRING()` + `ASCII()` 二分猜每字符，N 位密码约 `log₂(字符集) × N` 次请求；实测 20 位密码 142 次请求 |
-| **Cookie 模板注入** | 把 F12 里的**整条 Cookie** 粘进来，在注入位置写 `{payload}`，程序自动替换成 `' AND (条件)--;`；不用手工拆 Cookie 名与值 |
-| **跨数据库参数** | 闭合符（`'` / 数字型留空 / `')` 括号型）与注释符（MySQL `--;` / PostgreSQL、Oracle `--` / `#`）均可配置 |
-| **异常与限速** | 单次请求失败自动重试、可配请求间隔防 WAF、超时与重试次数均可调；结果只保留在进程内存与当前页面，不写入 `data/`、不进入历史存档 |
-| **双入口** | CLI `ruasecbox sqli run` 与 Web 工作台共用同一套引擎，Web 端支持光标处一键插入 `{payload}`、实时进度、逐字符回显、一键复制结果与随时停止 |
+| **payload 模板** | 把 F12 里的**整条 Cookie** 粘进来，在注入位置写 `{payload}`；SQL 结构由 payload 模板决定（`{condition}` 占位），MySQL / PostgreSQL 都能用 |
+| **跨数据库参数** | 闭合符、注释符、`pg_sleep` 等直接写进 payload 模板，内置 MySQL 布尔与 PostgreSQL 时间两个预设 |
+| **管理员定位** | 名单判定（逐个问「他是不是管理员」）+ UNION 拖库（一次拉数据、标可疑线索），结果只保留在内存 |
+| **异常与限速** | 单次请求失败自动重试、可配请求间隔防 WAF、超时与重试次数均可调 |
+| **双入口** | CLI `ruasecbox sqli run` / `names` 与 Web 工作台共用同一套引擎 |
 
 ---
 
@@ -99,7 +101,7 @@ python -B -m ruasecbox leak local D:\MyDocs\公示附件 --format markdown --out
 # 3. 扫描授权公开域名或指定入口，限速并输出 JSON
 python -B -m ruasecbox leak url example.edu.cn --allow-subdomains --depth 3 --max-pages 80 --qps 2 --format json --output result.json
 
-# 4. Cookie 布尔盲注提取（仅限授权靶场与自建环境）
+# 4. Cookie 盲注提取（仅限授权靶场与自建环境）
 python -B -m ruasecbox sqli run --url "https://xxx.web-security-academy.net/filter?category=Gifts" --cookie-template "TrackingId=abc123{payload}; session=xyz"
 ```
 
@@ -163,11 +165,11 @@ RuaSecBox/
 │       │   ├── web_scanner.py     # 主域名发现 / 站群穿透 / 无后缀附件提取
 │       │   ├── cli.py             # leak check / local / url 子命令
 │       │   └── web.py             # /tools/leak/* 蓝图
-│       └── sqli/                  # 模块二：Cookie 布尔盲注
+│       └── sqli/                  # 模块二：Cookie 盲注（布尔/时间 + 管理员定位）
 │           ├── engine.py          # 二分引擎（ask / get_length / get_char）
 │           ├── cli.py             # ruasecbox sqli run 子命令
 │           └── web.py             # /tools/sqli/* 蓝图
-└── tests/                         # 49 项单元测试与本地模拟站端到端测试（全合成样本）
+└── tests/                         # 64 项单元测试与本地模拟站端到端测试（全合成样本）
 ```
 
 ---
@@ -175,7 +177,7 @@ RuaSecBox/
 ## 迭代路线
 
 - **v0.1.0（首版发布）**：完成 `RuaSecBox` 插件化核心骨架与模块一 **`leak`（敏感信息泄露审计）**；打通主域名优先发现、8 线程并发按 Host 限速、死主机与 502/503/504 熔断、多类站群分页穿透、SHA-256 附件去重、4 页签分流过滤与默认折叠展示、批量弱脱敏高亮、5 类人工核验线索闭环及脱敏历史临时存档（43 项测试全部通过）。
-- **v0.2.0（当前版本 · 新增模块二 `sqli`）**：新增 Cookie 布尔盲注模块，支持二分法逐字符提取、Cookie 模板注入、跨数据库闭合符/注释符、异常重试与请求间隔；明确审计类模块强制打码与利用类模块仅存内存的分层边界，CLI 与 Web 双入口协同，Web 端配套光标处一键插入 `{payload}`、链式轮询、手动停止状态识别与一键复制结果（49 项测试全部通过，新增 6 项 sqli 测试）。
+- **v0.2.0（当前版本 · 新增模块二 `sqli`）**：新增 Cookie 盲注模块，支持布尔与时间双判据（时间判据带自动基线校准）、payload 模板自定义 SQL 结构、二分法逐字符提取、跨数据库语法，以及管理员定位（名单判定逐个问 + UNION 一次拖库并标线索）；明确审计类模块强制打码与利用类模块仅存内存的分层边界，CLI 与 Web 双入口协同（64 项测试全部通过）。
 - **后续方向**：继续遵循真实痛点驱动原则，在后续的学习、靶场练习与 SRC 挖掘中按需接入新模块（挂载于 `ruasecbox/modules/` 并注册至 `ToolRegistry`）。
 
 ---
